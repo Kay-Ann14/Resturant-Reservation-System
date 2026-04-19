@@ -1,0 +1,450 @@
+#include <stdio.h>
+#include <string.h>
+#include <stdbool.h>
+
+#define MAX_USER 200
+#define NUMBER_LEN 11
+#define MAX_NUMBER 100
+#define MAX_FOOD_ITEMS 8
+#define MAX_AVAILABLE_QUANTITY 100
+
+int max_reservations = 200;  // Initialize the maximum reservations to 200
+
+int table_ten = 10, table_six = 10, table_five = 4, table_two = 10; // a record of available tables
+
+typedef enum {
+    TABLE_TEN = 10,
+    TABLE_SIX = 6,
+    TABLE_FIVE = 5,
+    TABLE_TWO = 2
+} PartySize;
+
+typedef struct {
+    char name[MAX_NUMBER];
+    double price;
+} MenuItem;
+
+MenuItem menu[MAX_FOOD_ITEMS] = {
+    {"Tambourine chicken with mashed potatoes", 1575.00},
+    {"Glazed turkey with french rice", 1850.00},
+    {"Fish and Chips", 1250.00},
+    {"Calamari with wakame sauce", 2200},
+    {"Rice and peas with fried chicken", 1500.00},
+    {"Escovitch fish with bammy", 900.00},
+    {"Rice and peas with curry goat", 2000.00},
+    {"Chicken chow mein", 1500.00},
+};
+
+typedef struct {
+    char dish_name[MAX_NUMBER];
+    int quantity;
+} OrderItem;
+
+typedef struct {
+    OrderItem items[MAX_FOOD_ITEMS];
+    int item_count;
+} Order;
+
+typedef struct Customer {
+    char first_name[MAX_NUMBER];
+    char last_name[MAX_NUMBER];
+    char phone_number[NUMBER_LEN];
+    char pay_type[MAX_NUMBER];
+    PartySize party_size;
+    char special_occasion[MAX_NUMBER];
+    int reservation_index;
+    bool confirmed;
+    Order order;
+    char feedback[MAX_NUMBER];
+} Customer;
+
+Customer user_array[MAX_USER] = {};  // Array for users declaration.
+
+Customer Add_user();
+void Cancel_reservation(Customer reservation);
+void Confirm_reservation(Customer reservation);
+void Place_food_order(Customer *customer);
+double Generate_bill(Customer customer);
+void Generate_reports(int user_count, float weeklyRevenue, float monthlyRevenue);
+void View_reservations(int user_count); // ✅ New function prototype
+
+int main() {
+    int choice = 0;
+    int user_count = 0;
+    float weeklyRevenue = 0;
+    float monthlyRevenue = 0;
+
+    while (choice != 6) {  // ✅ Exit is now 6
+        Customer customer;
+        printf("\n------------------------------------------------------------");
+        printf("\n                Welcome to Twins_Unique_Cook Shop               ");
+        printf("\n------------------------------------------------------------\n");
+
+        printf("Hello! What Will Your Service Be:\n\n");
+        printf("(1) Add Reservation\n");
+        printf("(2) Confirm Reservation\n");
+        printf("(3) Cancel Reservation\n");
+        printf("(4) Place Food Order\n");
+        printf("(5) View Reservations\n");
+        printf("(6) Exit Program\n\n");
+        printf("Enter Here: ");
+        scanf("%d", &choice);
+
+        if (choice < 1 || choice > 6 || max_reservations <= 0) {
+            printf("Invalid choice or maximum reservations reached. Please enter a valid option (1-6).\n");
+        } else {
+            switch (choice) {
+                case 1:
+                    customer = Add_user();
+                    if (user_count < MAX_USER) {
+                        user_array[user_count] = customer;
+                        user_array[user_count].reservation_index = user_count;
+                        user_count++;
+                        max_reservations--;
+                        printf("Reservation Completed\n");
+                    } else {
+                        printf("Maximum number of users reached.\n");
+                    }
+                    break;
+                case 2:
+                    if (user_count > 0) {
+                        printf("Enter the index of the reservation to confirm (1-%d): ", user_count);
+                        int confirmIndex;
+                        scanf("%d", &confirmIndex);
+                        if (confirmIndex >= 1 && confirmIndex <= user_count) {
+                            Confirm_reservation(user_array[confirmIndex - 1]);
+                            printf("Reservation confirmed.\n");
+                        } else {
+                            printf("Invalid index.\n");
+                        }
+                    } else {
+                        printf("No reservations to confirm.\n");
+                    }
+                    break;
+                case 3:
+                    if (user_count > 0) {
+                        printf("Enter the index of the reservation to cancel (1-%d): ", user_count);
+                        int cancelIndex;
+                        scanf("%d", &cancelIndex);
+                        if (cancelIndex >= 1 && cancelIndex <= user_count) {
+                            Cancel_reservation(user_array[cancelIndex - 1]);
+                            printf("Reservation canceled.\n");
+                        } else {
+                            printf("Invalid index.\n");
+                        }
+                    } else {
+                        printf("No reservations to cancel.\n");
+                    }
+                    break;
+                case 4:
+                    if (user_count > 0) {
+                        printf("Enter the index of the reservation to place a food order (1-%d): ", user_count);
+                        int orderIndex;
+                        scanf("%d", &orderIndex);
+                        if (orderIndex >= 1 && orderIndex <= user_count) {
+                            Place_food_order(&user_array[orderIndex - 1]);
+                            float reservationBill = Generate_bill(user_array[orderIndex - 1]);
+                            printf("Food order placed.\n");
+                            weeklyRevenue += reservationBill;
+                            monthlyRevenue += reservationBill;
+                        } else {
+                            printf("Invalid index.\n");
+                        }
+                    } else {
+                        printf("No reservations to place a food order.\n");
+                    }
+                    break;
+                case 5:
+                    View_reservations(user_count);
+                    break;
+                case 6:
+                    break;
+            }
+        }
+    }
+
+    Generate_reports(user_count, weeklyRevenue, monthlyRevenue);
+    return 0;
+}
+
+Customer Add_user() {
+    Customer customer;
+    bool valid = false;
+
+    printf("\n\n************************************************************\n");
+    printf("                          Personal Information");
+    printf("\n************************************************************\n");
+    printf("Enter First Name: ");
+    scanf("%s", customer.first_name);
+
+    printf("Enter Last Name: ");
+    scanf("%s", customer.last_name);
+
+    while (!valid) {
+        printf("Enter your 10-digit phone number: ");
+        scanf("%s", customer.phone_number);
+        if (strlen(customer.phone_number) == 10) {
+            valid = true;
+        } else {
+            printf("Invalid phone number. Please enter a 10-digit number.\n");
+        }
+        while (getchar() != '\n');
+    }
+
+    printf("\n\n************************************************************\n");
+    printf("                      Party Size");
+    printf("\n************************************************************\n");
+
+    printf("Party Sizes Available:\n");
+    printf("1. Table for 10\n2. Table for 6\n3. Table for 5\n4. Table for 2\n\n");
+
+    int partySizeChoice;
+    printf("Enter the party size (1-4): ");
+    scanf("%d", &partySizeChoice);
+
+    switch (partySizeChoice) {
+        case 1:
+            customer.party_size = TABLE_TEN;
+            break;
+        case 2:
+            customer.party_size = TABLE_SIX;
+            break;
+        case 3:
+            customer.party_size = TABLE_FIVE;
+            break;
+        case 4:
+            customer.party_size = TABLE_TWO;
+            break;
+        default:
+            printf("Invalid choice. Party size set to 0.\n");
+            customer.party_size = 0;
+            break;
+    }
+
+    printf("Select Payment Type (cash or card): ");
+    scanf("%s", customer.pay_type);
+
+    printf("Select Special Occasion (1 for Birthday, 2 for Celebration, or 3 to input a custom occasion): ");
+    int occasionChoice;
+    scanf("%d", &occasionChoice);
+    switch (occasionChoice) {
+        case 1:
+            strcpy(customer.special_occasion, "Birthday");
+            break;
+        case 2:
+            strcpy(customer.special_occasion, "Celebration");
+            break;
+        case 3:
+            printf("Enter a custom occasion: ");
+            scanf("%s", customer.special_occasion);
+            break;
+        default:
+            printf("Invalid choice. No special occasion selected.\n");
+            strcpy(customer.special_occasion, "None");
+            break;
+    }
+
+    customer.confirmed = false;
+    return customer;
+}
+
+void Confirm_reservation(Customer reservation) {
+    printf("\nReservation Confirmed for %s %s\n", reservation.first_name, reservation.last_name);
+    printf("Phone Number: %s\n", reservation.phone_number);
+    printf("Party Size: %d\n", reservation.party_size);
+    printf("Payment Type: %s\n", reservation.pay_type);
+    printf("Special Occasion: %s\n", reservation.special_occasion);
+    reservation.confirmed = true;
+
+    FILE *fp = fopen("reservations.txt", "a+");
+    if (!fp) return;
+    fprintf(fp, "-----%s Reservation-----", reservation.first_name);
+    fprintf(fp, "\nName: %s %s\n", reservation.first_name, reservation.last_name);
+    fprintf(fp, "Phone Number: %s\n", reservation.phone_number);
+    fprintf(fp, "Party Size: %d\n", reservation.party_size);
+    fprintf(fp, "Payment Type: %s\n", reservation.pay_type);
+    fprintf(fp, "Special Occasion: %s\n", reservation.special_occasion);
+    fclose(fp);
+}
+
+void Cancel_reservation(Customer reservation) {
+    printf("\nReservation Canceled for %s %s\n", reservation.first_name, reservation.last_name);
+    printf("Phone Number: %s\n", reservation.phone_number);
+    printf("Party Size: %d\n", reservation.party_size);
+    printf("Payment Type: %s\n", reservation.pay_type);
+    printf("Special Occasion: %s\n", reservation.special_occasion);
+
+    switch (reservation.party_size) {
+        case TABLE_TEN: table_ten++; break;
+        case TABLE_SIX: table_six++; break;
+        case TABLE_FIVE: table_five++; break;
+        case TABLE_TWO: table_two++; break;
+    }
+    max_reservations++;
+}
+
+void Place_food_order(Customer *customer) {
+    printf("\n\n************************************************************\n");
+    printf("                          Food Ordering");
+    printf("\n************************************************************\n");
+
+    printf("Menu:\n");
+    for (int i = 0; i < MAX_FOOD_ITEMS; i++) {
+        printf("%d. %s - $%.2f\n", i + 1, menu[i].name, menu[i].price);
+    }
+
+    int orderChoice;
+    customer->order.item_count = 0;
+    do {
+        printf("\nEnter the number of the dish to add to your order (1-%d), or 0 to finish: ", MAX_FOOD_ITEMS);
+        if (scanf("%d", &orderChoice) != 1 || orderChoice < 0 || orderChoice > MAX_FOOD_ITEMS) {
+            printf("Invalid input. Please enter a number between 1 and %d or 0 to finish.\n", MAX_FOOD_ITEMS);
+            while (getchar() != '\n');
+            continue;
+        }
+
+        if (orderChoice == 0) break;
+
+        if (orderChoice <= MAX_FOOD_ITEMS) {
+            printf("Enter the quantity for %s: ", menu[orderChoice - 1].name);
+            if (scanf("%d", &customer->order.items[customer->order.item_count].quantity) != 1 ||
+                customer->order.items[customer->order.item_count].quantity <= 0 ||
+                customer->order.items[customer->order.item_count].quantity > MAX_AVAILABLE_QUANTITY) {
+                printf("Invalid input. Please enter a valid quantity.\n");
+                while (getchar() != '\n');
+                continue;
+            }
+            strcpy(customer->order.items[customer->order.item_count].dish_name, menu[orderChoice - 1].name);
+            customer->order.item_count++;
+        }
+    } while (orderChoice != 0);
+}
+
+double Generate_bill(Customer customer) {
+    double totalBill = 0;
+    printf("\n\n************************************************************\n");
+    printf("                            Billing");
+    printf("\n************************************************************\n");
+
+    printf("Reservation Details:\n");
+    printf("Name: %s %s\n", customer.first_name, customer.last_name);
+    printf("Phone Number: %s\n", customer.phone_number);
+    printf("Party Size: %d\n", customer.party_size);
+    printf("Payment Type: %s\n", customer.pay_type);
+    printf("Special Occasion: %s\n", customer.special_occasion);
+
+    if (customer.order.item_count > 0) {
+        printf("\nFood Order:\n");
+        for (int i = 0; i < customer.order.item_count; i++) {
+            int orderChoice;
+            for (orderChoice = 0; orderChoice < MAX_FOOD_ITEMS; orderChoice++) {
+                if (strcmp(customer.order.items[i].dish_name, menu[orderChoice].name) == 0) {
+                    break;
+                }
+            }
+            printf("%d. %s - Quantity: %d\n", i + 1, menu[orderChoice].name, customer.order.items[i].quantity);
+            totalBill += menu[orderChoice].price * customer.order.items[i].quantity;
+        }
+    } else {
+        printf("\nNo food order placed.\n");
+    }
+
+    printf("\nTotal Bill: $%.2f\n", totalBill);
+    FILE *fp1 = fopen("bills.txt", "a+");
+    if (!fp1) return totalBill;
+    fprintf(fp1, "\nName: %s %s\n", customer.first_name, customer.last_name);
+    fprintf(fp1, "Phone Number: %s\n", customer.phone_number);
+    fprintf(fp1, "Party Size: %d\n", customer.party_size);
+    fprintf(fp1, "Payment Type: %s\n", customer.pay_type);
+    fprintf(fp1, "Special Occasion: %s\n", customer.special_occasion);
+    fprintf(fp1, "\nTotal Bill: $%.2f\n", totalBill);
+    fclose(fp1);
+    return totalBill;
+}
+
+void Generate_reports(int user_count, float weeklyRevenue, float monthlyRevenue) {
+    printf("\n\n************************************************************\n");
+    printf("                             Reports");
+    printf("\n************************************************************\n");
+
+    printf("\n1. Daily Reservation Summaries:\n");
+    for (int i = 0; i < user_count; ++i) {
+        printf("Reservation #%d:\n", i + 1);
+        printf("Customer Name: %s %s\n", user_array[i].first_name, user_array[i].last_name);
+        printf("Phone Number: %s\n", user_array[i].phone_number);
+        printf("Party Size: %d\n", user_array[i].party_size);
+        printf("---------------------------------\n");
+    }
+
+    printf("\n2. Weekly and Monthly Revenue Reports:\n");
+    printf("Weekly Revenue: $%.2f\n", weeklyRevenue);
+    printf("Monthly Revenue: $%.2f\n", monthlyRevenue);
+    printf("---------------------------------\n");
+
+    int menuCount[MAX_FOOD_ITEMS] = {0};
+    for (int i = 0; i < user_count; ++i) {
+        for (int j = 0; j < user_array[i].order.item_count; ++j) {
+            for (int k = 0; k < MAX_FOOD_ITEMS; ++k) {
+                if (strcmp(user_array[i].order.items[j].dish_name, menu[k].name) == 0) {
+                    menuCount[k] += user_array[i].order.items[j].quantity;
+                    break;
+                }
+            }
+        }
+    }
+
+    int maxIndex = 0;
+    for (int i = 1; i < MAX_FOOD_ITEMS; ++i) {
+        if (menuCount[i] > menuCount[maxIndex]) maxIndex = i;
+    }
+
+    printf("\n3. The Most Popular item:\n");
+    printf("The most popular menu item is: %s\n", menu[maxIndex].name);
+    printf("Total orders: %d\n", menuCount[maxIndex]);
+    printf("------------------------------------------------------------\n");
+
+    FILE *fp2 = fopen("reports.txt", "a+");
+    if (!fp2) return;
+    fprintf(fp2, "-----Monthly and Weekly Report-----\n");
+    fprintf(fp2, "Weekly Revenue: $%.2f\n", weeklyRevenue);
+    fprintf(fp2, "Monthly Revenue: $%.2f\n", monthlyRevenue);
+    fprintf(fp2, "---------------------------------\n");
+    fclose(fp2);
+}
+
+// ✅ NEW FUNCTION
+void View_reservations(int user_count) {
+    printf("\n\n************************************************************\n");
+    printf("                     Current Reservations");
+    printf("\n************************************************************\n");
+
+    if (user_count == 0) {
+        printf("No reservations found.\n");
+        return;
+    }
+
+    for (int i = 0; i < user_count; ++i) {
+        Customer c = user_array[i];
+        printf("\nReservation #%d\n", i + 1);
+        printf("Name: %s %s\n", c.first_name, c.last_name);
+        printf("Phone Number: %s\n", c.phone_number);
+        printf("Party Size: %d\n", c.party_size);
+        printf("Payment Type: %s\n", c.pay_type);
+        printf("Special Occasion: %s\n", c.special_occasion);
+        printf("Status: %s\n", c.confirmed ? "Confirmed" : "Pending");
+
+        if (c.order.item_count > 0) {
+            printf("Ordered Items:\n");
+            for (int j = 0; j < c.order.item_count; ++j) {
+                printf("   - %s x%d\n", c.order.items[j].dish_name, c.order.items[j].quantity);
+            }
+        } else {
+            printf("Ordered Items: None\n");
+        }
+
+        if (strlen(c.feedback) > 0)
+            printf("Feedback: %s\n", c.feedback);
+
+        printf("---------------------------------\n");
+    }
+}
